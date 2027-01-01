@@ -110,6 +110,27 @@ html:has(#login:not([hidden])),html:has(#share:not([hidden])){overflow:hidden}
 #stu .wrong{border:2px solid #ff5252}#sterr{color:#ff8080;font-weight:700;text-align:center}
 #stf button{background:linear-gradient(90deg,#a67c00,#ffdf6b,#a67c00);color:#000;font-weight:700}
 #stuout th{background:#000;color:#ffd966;border-color:#d4af37}
+#card{position:fixed;inset:0;z-index:48;overflow:hidden;background:radial-gradient(circle at top,#2b2768,#05040f)}
+#card[hidden]{display:none}
+#fit{position:absolute;inset:0 0 52px}
+#card nav{position:absolute;left:0;right:0;bottom:8px;display:flex;gap:8px;justify-content:center}
+#card nav button{background:linear-gradient(90deg,#a67c00,#ffdf6b,#a67c00);color:#000;font-weight:700;border-radius:30px}
+#card nav button:disabled{opacity:.4}#card nav button[hidden]{display:none}
+.rc{position:absolute;left:50%;top:50%;width:620px;background:#fffdf4;color:#1e1c3a;border:6px double #b8932c;border-radius:18px;overflow:hidden;text-align:center;box-shadow:0 18px 50px #000a}
+.rc header{background:linear-gradient(135deg,#0b5d2a,#0a2f18);color:#ffd966;padding:12px 10px 10px;border-bottom:5px solid #d4af37}
+.rc .seal{font-size:26px;line-height:1}.rc h1{margin:2px 0;font:700 25px Georgia,serif}.rc header p{margin:0;letter-spacing:6px;color:#fff;font-size:13px}
+.rc .who,.rc .sum{display:flex;gap:6px;padding:10px}
+.rc .who div,.rc .sum div{flex:1;border:1px solid #d4af37;border-radius:10px;padding:5px;background:#fff4cc}
+.rc .who .wide{flex:2}.rc span{display:block;font-size:11px;color:#6b5a17}.rc .who b{font-size:16px}
+.rc table{width:calc(100% - 20px);margin:0 10px;font-size:13px;background:#fff}
+.rc th{background:#2b2768;color:#ffd966;padding:5px 3px;border-color:#b8932c}.rc td{padding:3px;border-color:#d8caa0}
+.rc td small{display:block;font-size:10px;color:#777}.rc .sj{text-align:left;padding-left:8px}
+.rc .tag{display:inline-block;font-weight:700;font-size:11px;border-radius:12px;padding:2px 9px;color:#fff}
+.rc .tag.yes{background:#0b7a34}.rc .tag.no{background:#c4001a}
+.rc .sum div{background:#2b2768;color:#fff}.rc .sum span{color:#ffd966}.rc .sum b{font-size:20px}
+.rc .stamp{display:inline-block;margin:0 0 8px;padding:4px 34px;border:4px double;border-radius:12px;font:800 30px Georgia,serif;letter-spacing:5px;transform:rotate(-4deg);animation:in .6s}
+.rc .stamp.yes{color:#0b7a34}.rc .stamp.no{color:#c4001a}
+.rc footer{margin:0;padding:6px;font-size:11px;background:#0b5d2a;color:#ffd966;border:0}
 footer{text-align:center;font-weight:bold;padding:14px;border-top:3px solid var(--gold)}
 #msg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:8px;display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -2495,14 +2516,14 @@ const bad=x=>`<b class="bad">${x}</b>`;
 const subHead=p=>`${esc(p.subject)} (${Math.max(0,...D.scores.filter(x=>x.p===p.id).map(tot))||p.total})`;
 
 function results(c,act){
-  const ps=D.papers.filter(p=>p.cls===c);
+  const ps=D.papers.filter(p=>p.cls===c&&D.scores.some(x=>x.p===p.id));
   const who=x=>x.name+'|'+x.sec;
   const list=uniq(of(ps).map(who)).map(key=>{
     const cut=key.lastIndexOf('|'),name=key.slice(0,cut),cs=key.slice(cut+1);
     let got=0,max=0,gp=0,k=0,fail=false,short=false;
-    const cells=ps.map(p=>{const s=D.scores.find(x=>x.p===p.id&&same(who(x),key));if(!s)return '-';const g=gradeOf(s),text=`${s.marks}`,ed=act?` <button class="sm ed" data-e="s" data-id="${s.id}">Edit</button>`:'';got+=s.marks;max+=tot(s);if(s.short)short=true;if(s.absent){fail=true;return bad('Absent')}gp+=g.gp;k++;if(isFail(g)){fail=true;return bad(text)+ed}return text+ed});
-    return {name,cs,label:esc(name)+(fsec!=='all'?'':' ('+esc(cs)+')'),cells,got,max,pc:pct(got,max),gpa:(gp/k).toFixed(2),remark:fail?'Fail':k<ps.length||short?'Incomplete':'Pass'};
-  }).sort((a,b)=>(a.remark!=='Pass')-(b.remark!=='Pass')||b.pc-a.pc);
+    const cells=ps.map(p=>{const s=D.scores.find(x=>x.p===p.id&&same(who(x),key));if(!s)return '';const g=gradeOf(s),text=`${s.marks}`,ed=act?` <button class="sm ed" data-e="s" data-id="${s.id}">Edit</button>`:'';got+=s.marks;max+=tot(s);if(s.short)short=true;if(s.absent){fail=true;return bad('Absent')}gp+=g.gp;k++;if(isFail(g)){fail=true;return bad(text)+ed}return text+ed});
+    return {name,cs,label:esc(name)+(fsec!=='all'?'':' ('+esc(cs)+')'),cells,got,max,pc:pct(got,max),gpa:(gp/k).toFixed(2),remark:fail?'Fail':'Pass'};
+  }).sort((a,b)=>b.pc-a.pc||a.name.localeCompare(b.name));
   return {ps,list};
 }
 
@@ -2537,8 +2558,8 @@ function report(kind,act){
   }
   return classes().map(c=>{
     const {ps,list}=results(c,act);
-    const ranks=[...new Set(list.filter(x=>x.remark==='Pass').map(x=>x.pc.toFixed(4)))];
-    const rows=list.map((x,i)=>tr(plus([i+1,x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),x.remark==='Pass'?ordinal(ranks.indexOf(x.pc.toFixed(4))+1):'-',x.remark==='Fail'?bad('Fail'):x.remark],`<button class="sm ed" data-ren="${esc(x.name)}" data-c="${c}">Edit</button><button class="sm dl" data-sdel="${esc(x.name)}" data-c="${c}">Delete</button>`)));
+    const ranks=[...new Set(list.map(x=>x.pc.toFixed(4)))];
+    const rows=list.map((x,i)=>tr(plus([i+1,x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),ordinal(ranks.indexOf(x.pc.toFixed(4))+1),x.remark==='Fail'?bad('Fail'):x.remark],`<button class="sm ed" data-ren="${esc(x.name)}" data-c="${c}">Edit</button><button class="sm dl" data-sdel="${esc(x.name)}" data-c="${c}">Delete</button>`)));
     return `<h3>Class ${c} result</h3>`+table(head(['Sr#','Student Name',...ps.map(subHead),'Total marks','Obtained marks','Percentage','Grade','Position','Remarks']),rows);
   }).join('');
 }
@@ -2899,8 +2920,8 @@ function findPeople(){
   const exactS=students.some(n=>n.toLowerCase()===q),exactT=!exactS&&teachers.some(n=>n.toLowerCase()===q);
   const isStudent=n=>!exactT&&(exactS?n.toLowerCase()===q:n.toLowerCase().includes(q));
   classes().forEach(c=>{
-    const {ps,list}=results(c),ranks=[...new Set(list.filter(x=>x.remark==='Pass').map(x=>x.pc.toFixed(4)))];
-    const rows=list.filter(x=>isStudent(x.name)).map(x=>tr([x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),x.remark==='Pass'?ordinal(ranks.indexOf(x.pc.toFixed(4))+1):'-',x.remark]));
+    const {ps,list}=results(c),ranks=[...new Set(list.map(x=>x.pc.toFixed(4)))];
+    const rows=list.filter(x=>isStudent(x.name)).map(x=>tr([x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),ordinal(ranks.indexOf(x.pc.toFixed(4))+1),x.remark]));
     if(rows.length)out+=`<h3>Student result - Class ${c}</h3>`+table(['Student Name',...ps.map(subHead),'Total marks','Obtained marks','Percentage','Grade','Position','Remarks'],rows);
   });
   
@@ -3043,14 +3064,44 @@ $('stf').onsubmit=async e=>{
   if(!inExam.length)return stError('Wrong exam: there is no result for this name in '+exam+'.','ste');
   const mine=inExam.filter(x=>!sub||paper(x.p).subject===sub);
   if(!mine.length)return stError('No result for this subject yet.','stj');
-  $('stuout').innerHTML=uniq(mine.map(x=>x.exam)).map(exam=>{
-    const l=mine.filter(x=>x.exam===exam),all=l.reduce((a,x)=>a+tot(x),0),have=l.reduce((a,x)=>a+x.marks,0),pc=pct(have,all);
-    const fail=l.some(x=>x.absent||isFail(gradeOf(x)));
-    return `<h3>Paragon Academy of Sciences<br>Name: ${esc(l[0].name)} | Class: ${esc(cls)} | Session: ${esc(sess)} | Exam: ${esc(exam)}</h3>`
-      +table(['Subject','Teacher','Date','Day','Total marks','Obtain marks','Percentage','Grade'],[...l.map(x=>{const p=paper(x.p);return tr([esc(p.subject),esc(p.teacher),x.date||'-',dayOf(x.date),tot(x),got(x),x.absent?'-':pct(x.marks,tot(x)).toFixed(1)+'%',x.absent?'-':esc(gradeOf(x).g)])}),
-      tr(['Total','','','',all,have,pc.toFixed(1)+'%',esc(grade(pc).g)+' - '+(fail?'Fail':'Pass')],'sum')]);
-  }).join('');
+  cards=uniq(mine.map(x=>x.exam)).map(exam=>{
+    const l=mine.filter(x=>x.exam===exam);
+    /* a subject the class was examined in but with no marks for this student stays empty */
+    const seen=D.scores.filter(x=>x.exam===exam&&x.sec===sess&&paper(x.p)&&paper(x.p).cls===cls&&(!sub||paper(x.p).subject===sub));
+    const blanks=uniq(seen.map(x=>x.p)).filter(id=>!l.some(x=>x.p===id)).map(id=>({p:id,blank:true}));
+    const all=l.reduce((a,x)=>a+tot(x),0),have=l.reduce((a,x)=>a+x.marks,0),pc=pct(have,all),fail=l.some(x=>x.absent||isFail(gradeOf(x)));
+    const rows=[...l,...blanks].map(x=>{
+      const p=paper(x.p),name=`<td class="sj"><b>${esc(p.subject)}</b><small>${esc(p.teacher)}</small></td>`;
+      if(x.blank)return `<tr>${name}<td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+      const no=x.absent||isFail(gradeOf(x));
+      return `<tr>${name}<td>${x.date?x.date.split('-').reverse().join('-'):'-'}<small>${dayOf(x.date)}</small></td><td>${tot(x)}</td><td><b>${x.absent?'Absent':x.marks}</b></td><td>${x.absent?'-':pct(x.marks,tot(x)).toFixed(1)+'%'}</td><td>${x.absent?'-':esc(gradeOf(x).g)}</td><td><span class="tag ${no?'no':'yes'}">${no?'Fail':'Pass'}</span></td></tr>`;
+    }).join('');
+    return `<div class="rc"><header><div class="seal">★</div><h1>Paragon Academy of Sciences</h1><p>RESULT CARD</p></header>
+      <div class="who"><div class="wide"><span>Student Name</span><b>${esc(l[0].name)}</b></div><div><span>Class</span><b>${esc(cls)}</b></div><div><span>Session</span><b>${esc(sess)}</b></div><div class="wide"><span>Exam</span><b>${esc(exam)}</b></div></div>
+      <table><thead><tr><th>Subject</th><th>Date</th><th>Total</th><th>Obtain</th><th>%</th><th>Grade</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="sum"><div><span>Total marks</span><b>${all}</b></div><div><span>Obtain marks</span><b>${have}</b></div><div><span>Percentage</span><b>${pc.toFixed(1)}%</b></div><div><span>Grade</span><b>${esc(grade(pc).g)}</b></div></div>
+      <div class="stamp ${fail?'no':'yes'}">${fail?'FAIL':'PASS'}</div><footer>Made By: Waseem Nawaz (Computer Programmer)</footer></div>`;
+  });
+  at=0;$('card').hidden=false;showCard();
 };
+/* one card at a time, shrunk or enlarged so that it always fits the screen */
+let cards=[],at=0;
+document.body.insertAdjacentHTML('beforeend','<div id="card" hidden><div id="fit"></div><nav><button type="button" id="back">← Back</button><button type="button" id="prev">‹ Previous exam</button><button type="button" id="next">Next exam ›</button></nav></div>');
+function fitCard(){
+  const c=document.querySelector('#fit .rc');if(!c||$('card').hidden)return;
+  c.style.transform='none';
+  const k=Math.min(1.5,(innerWidth-12)/c.offsetWidth,(innerHeight-64)/c.offsetHeight);
+  c.style.transform=`translate(-50%,-50%) scale(${k})`;
+}
+function showCard(){
+  $('fit').innerHTML=cards[at];
+  $('prev').hidden=$('next').hidden=cards.length<2;$('prev').disabled=at===0;$('next').disabled=at===cards.length-1;
+  fitCard();
+}
+$('back').onclick=()=>{$('card').hidden=true};
+$('prev').onclick=()=>{at--;showCard()};
+$('next').onclick=()=>{at++;showCard()};
+addEventListener('resize',fitCard);
 $('absent').onchange=()=>{$('marks').disabled=$('absent').checked;if($('absent').checked)$('marks').value=''};
 $('marks').required=false;
 $('mdate').value=new Date().toLocaleDateString('en-CA');
