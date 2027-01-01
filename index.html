@@ -157,6 +157,7 @@ footer{text-align:center;font-weight:bold;padding:14px;border-top:3px solid var(
   <label>Exam name<input id="exam" required></label><datalist id="exams"></datalist>
   <label>Date<input id="mdate" type="date" required></label>
   <label>Total marks<input id="mtot" type="number" min="1" required></label>
+  <label>Roll number<input id="roll" autocomplete="off"></label>
   <label>Student name (optional)<input id="student" list="names"></label>
   <label>Marks obtained<input id="marks" type="number" min="0" step="any" required></label>
   <label><input id="absent" type="checkbox" style="width:auto"> Absent</label>
@@ -2522,7 +2523,7 @@ function results(c,act){
     const cut=key.lastIndexOf('|'),name=key.slice(0,cut),cs=key.slice(cut+1);
     let got=0,max=0,gp=0,k=0,fail=false,short=false;
     const cells=ps.map(p=>{const s=D.scores.find(x=>x.p===p.id&&same(who(x),key));if(!s)return '';const g=gradeOf(s),text=`${s.marks}`,ed=act?` <button class="sm ed" data-e="s" data-id="${s.id}">Edit</button>`:'';got+=s.marks;max+=tot(s);if(s.short)short=true;if(s.absent){fail=true;return bad('Absent')}gp+=g.gp;k++;if(isFail(g)){fail=true;return bad(text)+ed}return text+ed});
-    return {name,cs,label:esc(name)+(fsec!=='all'?'':' ('+esc(cs)+')'),cells,got,max,pc:pct(got,max),gpa:(gp/k).toFixed(2),remark:fail?'Fail':'Pass'};
+    return {name,cs,roll:esc((D.scores.find(x=>x.roll&&same(who(x),key))||{}).roll||''),label:esc(name)+(fsec!=='all'?'':' ('+esc(cs)+')'),cells,got,max,pc:pct(got,max),gpa:(gp/k).toFixed(2),remark:fail?'Fail':'Pass'};
   }).sort((a,b)=>b.pc-a.pc||a.name.localeCompare(b.name));
   return {ps,list};
 }
@@ -2559,8 +2560,8 @@ function report(kind,act){
   return classes().map(c=>{
     const {ps,list}=results(c,act);
     const ranks=[...new Set(list.map(x=>x.pc.toFixed(4)))];
-    const rows=list.map((x,i)=>tr(plus([i+1,x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),ordinal(ranks.indexOf(x.pc.toFixed(4))+1),x.remark==='Fail'?bad('Fail'):x.remark],`<button class="sm ed" data-ren="${esc(x.name)}" data-c="${c}">Edit</button><button class="sm dl" data-sdel="${esc(x.name)}" data-c="${c}">Delete</button>`)));
-    return `<h3>Class ${c} result</h3>`+table(head(['Sr#','Student Name',...ps.map(subHead),'Total marks','Obtained marks','Percentage','Grade','Position','Remarks']),rows);
+    const rows=list.map((x,i)=>tr(plus([i+1,x.roll,x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),ordinal(ranks.indexOf(x.pc.toFixed(4))+1),x.remark==='Fail'?bad('Fail'):x.remark],`<button class="sm ed" data-ren="${esc(x.name)}" data-c="${c}">Edit</button><button class="sm dl" data-sdel="${esc(x.name)}" data-c="${c}">Delete</button>`)));
+    return `<h3>Class ${c} result</h3>`+table(head(['Sr#','Roll No','Student Name',...ps.map(subHead),'Total marks','Obtained marks','Percentage','Grade','Position','Remarks']),rows);
   }).join('');
 }
 
@@ -2582,7 +2583,7 @@ function drawScores(){
   D.scores.forEach(x=>{const k=[x.p,x.exam,x.date,x.sec].join('|');(groups.get(k)||groups.set(k,[]).get(k)).push(x)});
   $('scores').innerHTML=[...groups.values()].map(l=>{const x=l[0],p=paper(x.p);
     return `<h3>Exam: ${esc(x.exam)} | Date: ${x.date||'-'} | Day: ${dayOf(x.date)}<br>Class: ${esc(p.cls)} | Subject: ${esc(p.subject)} | Teacher: ${esc(p.teacher)} | Session: ${esc(x.sec)}</h3>`
-      +table(['Student Name','Total marks','Obtain marks','Action'],l.map(s=>tr([esc(s.name),tot(s),got(s),btns('s',s.id)],'',s.id)))}).join('')||'<p>No records yet.</p>';
+      +table(['Roll No','Student Name','Total marks','Obtain marks','Action'],l.map(s=>tr([esc(s.roll||''),esc(s.name),tot(s),got(s),btns('s',s.id)],'',s.id)))}).join('')||'<p>No records yet.</p>';
 }
 function drawGrades(){
   const box=(k,v,label,type)=>`<input data-k="${k}" type="${type}" ${type==='number'?'step="any" min="0"':''} value="${esc(v)}" aria-label="${label}">`;
@@ -2627,12 +2628,15 @@ $('sf').onsubmit=e=>{
   if(!total||!date)return say('Enter the date and total marks');
   if(!absent&&($('marks').value===''||marks<0||marks>total))return say('Marks must be between 0 and '+total);
   let name=$('student').value.trim();
+  const roll=$('roll').value.trim();
   const sec=spelled('sec',$('csec').value.trim()),exam=spelled('exam',$('exam').value.trim());
   if(!sec||!exam)return say('Enter the session and exam name');
   const here=s=>s.p===p.id&&s.sec===sec&&s.exam===exam;
   if(!name){let n=1;while(D.scores.some(s=>here(s)&&same(s.name,'Student '+n)))n++;name='Student '+n}
   if(D.scores.some(s=>s.id!==id&&here(s)&&same(s.name,name)))return say('Marks for this student already exist');
-  done('s',{id,p:p.id,name,marks:absent?0:marks,sec,exam,tot:total,date,absent},D.scores);$('absent').checked=false;$('marks').disabled=false;$('student').value=$('marks').value='';$('student').focus();
+  const other=roll&&D.scores.find(x=>x.id!==id&&x.sec===sec&&x.roll&&same(x.roll,roll)&&paper(x.p)&&paper(x.p).cls===p.cls&&!same(x.name,name));
+  if(other)return say('Roll number '+roll+' already belongs to '+other.name);
+  done('s',{id,p:p.id,name,roll,marks:absent?0:marks,sec,exam,tot:total,date,absent},D.scores);$('absent').checked=false;$('marks').disabled=false;$('roll').value='';$('student').value=$('marks').value='';$('student').focus();
 };
 document.addEventListener('click',e=>{
   const d=e.target.dataset;
@@ -2652,7 +2656,7 @@ document.addEventListener('click',e=>{
   if(d.e){
     const k=d.e;edit[k]=d.id;$(LABEL[k][0]).textContent='Save changes';
     if(k==='p'){const p=paper(d.id);$('level').value=sectionOf(p.cls);fillClass();$('cls').value=p.cls;$('teacher').value=p.teacher;$('subject').value=p.subject;$('total').value=p.total}
-    if(k==='s'){const s=D.scores.find(x=>x.id===d.id);$('paper').value=s.p;$('mtot').value=tot(s);$('mdate').value=s.date||'';$('absent').checked=!!s.absent;$('marks').disabled=!!s.absent;$('csec').value=s.sec;$('exam').value=s.exam;$('student').value=s.name;$('marks').value=s.marks}
+    if(k==='s'){const s=D.scores.find(x=>x.id===d.id);$('paper').value=s.p;$('roll').value=s.roll||'';$('mtot').value=tot(s);$('mdate').value=s.date||'';$('absent').checked=!!s.absent;$('marks').disabled=!!s.absent;$('csec').value=s.sec;$('exam').value=s.exam;$('student').value=s.name;$('marks').value=s.marks}
     $(k+'f').scrollIntoView({behavior:'smooth',block:'center'});
   }
   if(d.d&&confirm('Delete this record?')){
@@ -2810,8 +2814,8 @@ function consolidate(list){
   list.forEach(x=>{
     const group=x.p+'|'+x.sec,key=group+'|'+x.name.toLowerCase();
     if(!exams.has(group))exams.set(group,new Set());exams.get(group).add(x.exam);
-    const m=map.get(key)||{id:x.id,p:x.p,name:x.name,sec:x.sec,group,marks:0,tot:0,n:0};
-    m.marks=+(m.marks+x.marks).toFixed(2);m.tot+=tot(x);m.n++;m.absent=(m.n===1||m.absent)&&!!x.absent;map.set(key,m);
+    const m=map.get(key)||{id:x.id,roll:x.roll,p:x.p,name:x.name,sec:x.sec,group,marks:0,tot:0,n:0};
+    m.marks=+(m.marks+x.marks).toFixed(2);m.tot+=tot(x);m.n++;m.roll=m.roll||x.roll;m.absent=(m.n===1||m.absent)&&!!x.absent;map.set(key,m);
   });
   return [...map.values()].map(m=>({...m,short:m.n<exams.get(m.group).size}));
 }
@@ -2921,8 +2925,8 @@ function findPeople(){
   const isStudent=n=>!exactT&&(exactS?n.toLowerCase()===q:n.toLowerCase().includes(q));
   classes().forEach(c=>{
     const {ps,list}=results(c),ranks=[...new Set(list.map(x=>x.pc.toFixed(4)))];
-    const rows=list.filter(x=>isStudent(x.name)).map(x=>tr([x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),ordinal(ranks.indexOf(x.pc.toFixed(4))+1),x.remark]));
-    if(rows.length)out+=`<h3>Student result - Class ${c}</h3>`+table(['Student Name',...ps.map(subHead),'Total marks','Obtained marks','Percentage','Grade','Position','Remarks'],rows);
+    const rows=list.filter(x=>isStudent(x.name)).map(x=>tr([x.roll,x.label,...x.cells,x.max,x.got,x.pc.toFixed(1)+'%',esc(grade(x.pc).g),ordinal(ranks.indexOf(x.pc.toFixed(4))+1),x.remark]));
+    if(rows.length)out+=`<h3>Student result - Class ${c}</h3>`+table(['Roll No','Student Name',...ps.map(subHead),'Total marks','Obtained marks','Percentage','Grade','Position','Remarks'],rows);
   });
   
   $('report').innerHTML=out||'<p>No student found with this name.</p>';
@@ -3019,7 +3023,7 @@ $('login').style.backgroundImage=`url(${$('login').querySelector('img').src})`;
 
 /* ===== STUDENT RESULT SEARCH ===== */
 document.body.insertAdjacentHTML('beforeend',`<div id="stu" hidden><form id="stf" novalidate><h2>Paragon Academy of Sciences</h2><p>Student Result</p>
-<label>Your name<input id="stn" required autocomplete="off"></label><label>Class<select id="stc" required></select></label>
+<label>Roll number<input id="str" autocomplete="off"></label><label>or your name<input id="stn" autocomplete="off"></label><label>Class<select id="stc" required></select></label>
 <label>Session<select id="sts" required></select></label><label>Exam type<select id="ste" required></select></label><label>Subject<select id="stj"></select></label><div id="sterr" role="alert"></div><button>Show result</button></form><div id="stuout"></div></div>`);
 const opts=(a,first)=>(first?`<option value="">${first}</option>`:'')+a.map(v=>`<option>${esc(v)}</option>`).join('');
 function studentLists(){
@@ -3040,21 +3044,29 @@ $('view').onclick=()=>{$('sland').hidden=true;$('stu').hidden=false;studentLists
 $('slink').onclick=e=>{e.preventDefault();openStudent()};
 function stError(message,field){
   $('sterr').textContent=message;$('stuout').innerHTML='';
-  ['stn','stc','sts','stj','ste'].forEach(i=>$(i).classList.toggle('wrong',i===field));
+  ['str','stn','stc','sts','stj','ste'].forEach(i=>$(i).classList.toggle('wrong',i===field));
   if(field)$(field).focus();
 }
-['stn','stc','sts','stj','ste'].forEach(i=>$(i).addEventListener('input',()=>{$('sterr').textContent='';$(i).classList.remove('wrong')}));
+['str','stn','stc','sts','stj','ste'].forEach(i=>$(i).addEventListener('input',()=>{$('sterr').textContent='';$(i).classList.remove('wrong')}));
 $('stf').onsubmit=async e=>{
   e.preventDefault();stError('');
   const name=$('stn').value.trim().replace(/\s+/g,' '),cls=$('stc').value,sess=$('sts').value,sub=$('stj').value,exam=$('ste').value;
-  if(!name)return stError('Please enter your name.','stn');
-  if(!/^[\p{L}\p{M} .'-]+( \d+)?$/u.test(name))return stError('Name is not valid. Use letters only.','stn');
+  const roll=$('str').value.trim();
+  if(!name&&!roll)return stError('Please enter your roll number or your name.','str');
+  if(name&&!/^[\p{L}\p{M} .'-]+( \d+)?$/u.test(name))return stError('Name is not valid. Use letters only.','stn');
   if(!cls)return stError('Please select your class.','stc');
   if(!sess)return stError('Please select the session.','sts');
   if(!exam)return stError('Please select the exam type.','ste');
   const online=await sync();
   if(!D.scores.length)return stError(online===false&&cloud?'Cannot connect. Check your internet and try again.':'No results have been added yet.');
-  const named=D.scores.filter(x=>paper(x.p)&&same(x.name.trim().replace(/\s+/g,' '),name));
+  const norm=v=>v.trim().replace(/\s+/g,' ');
+  let named=D.scores.filter(x=>paper(x.p)&&(!name||same(norm(x.name),name)));
+  if(roll){
+    /* a roll number belongs to one student in a class and session */
+    const hit=D.scores.find(x=>x.roll&&same(x.roll,roll)&&paper(x.p)&&paper(x.p).cls===cls&&x.sec===sess&&(!name||same(norm(x.name),name)));
+    if(!hit)return stError(name?'Roll number and name do not match in this class and session.':'No student found with this roll number in this class and session.','str');
+    named=D.scores.filter(x=>paper(x.p)&&same(x.name,hit.name));
+  }
   if(!named.length)return stError('No student found with this name. Write your full name as in school record.','stn');
   const inClass=named.filter(x=>paper(x.p).cls===cls);
   if(!inClass.length)return stError('Wrong class: there is no result for this name in class '+cls+'.','stc');
@@ -3077,7 +3089,7 @@ $('stf').onsubmit=async e=>{
       return `<tr>${name}<td>${x.date?x.date.split('-').reverse().join('-'):'-'}<small>${dayOf(x.date)}</small></td><td>${tot(x)}</td><td><b>${x.absent?'Absent':x.marks}</b></td><td>${x.absent?'-':pct(x.marks,tot(x)).toFixed(1)+'%'}</td><td>${x.absent?'-':esc(gradeOf(x).g)}</td><td><span class="tag ${no?'no':'yes'}">${no?'Fail':'Pass'}</span></td></tr>`;
     }).join('');
     return `<div class="rc"><header><div class="seal">★</div><h1>Paragon Academy of Sciences</h1><p>RESULT CARD</p></header>
-      <div class="who"><div class="wide"><span>Student Name</span><b>${esc(l[0].name)}</b></div><div><span>Class</span><b>${esc(cls)}</b></div><div><span>Session</span><b>${esc(sess)}</b></div><div class="wide"><span>Exam</span><b>${esc(exam)}</b></div></div>
+      <div class="who"><div class="wide"><span>Student Name</span><b>${esc(l[0].name)}</b></div><div><span>Roll No</span><b>${esc((l.find(x=>x.roll)||{}).roll||'-')}</b></div><div><span>Class</span><b>${esc(cls)}</b></div><div><span>Session</span><b>${esc(sess)}</b></div><div class="wide"><span>Exam</span><b>${esc(exam)}</b></div></div>
       <table><thead><tr><th>Subject</th><th>Date</th><th>Total</th><th>Obtain</th><th>%</th><th>Grade</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="sum"><div><span>Total marks</span><b>${all}</b></div><div><span>Obtain marks</span><b>${have}</b></div><div><span>Percentage</span><b>${pc.toFixed(1)}%</b></div><div><span>Grade</span><b>${esc(grade(pc).g)}</b></div></div>
       <div class="stamp ${fail?'no':'yes'}">${fail?'FAIL':'PASS'}</div><footer>Made By: Waseem Nawaz (Computer Programmer)</footer></div>`;
