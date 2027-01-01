@@ -44,6 +44,7 @@ tr.new{animation:flash 1.4s}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.pick label{display:flex;gap:6px;align-items:center;border:1px solid #bdbcd8;border-radius:18px;padding:5px 12px;cursor:pointer}
 .pick input[type=checkbox]{width:auto}.pick select,.pick input{width:auto}
 body:not(.adm) main .dl{display:none}
+body:not(.adm) main #scores .dl{display:inline-block}
 #share{background:linear-gradient(160deg,#0b5d2a,#2b2768)!important;color:#fff;justify-content:flex-start!important}
 #share h2{color:var(--gold);font:700 1.6rem Georgia,serif;margin:8px 0 0}#share p{margin:0}
 #map{width:min(100%,1100px);flex:1 0 60vh;border:5px solid var(--gold);border-radius:18px;overflow:hidden;box-shadow:0 14px 40px #0008;animation:in .8s}
@@ -174,7 +175,7 @@ footer{text-align:center;font-weight:bold;padding:14px;border-top:3px solid var(
   <button class="ed" id="word">Word download</button><button class="ed" id="excel">Excel download</button>
 </div><div class="scroll" id="report"></div></section>
 </main>
-<footer>Made By: Waseem Nawaz (Computer Programmer)</footer>
+<footer>Developed by Waseem Nawaz, Computer Programmer Officer.</footer>
 <div id="msg" role="status"></div>
 <script>
 //---------------------------------------------------------------------
@@ -2636,7 +2637,7 @@ $('sf').onsubmit=e=>{
   if(D.scores.some(s=>s.id!==id&&here(s)&&same(s.name,name)))return say('Marks for this student already exist');
   const other=roll&&D.scores.find(x=>x.id!==id&&x.sec===sec&&x.roll&&same(x.roll,roll)&&paper(x.p)&&paper(x.p).cls===p.cls&&!same(x.name,name));
   if(other)return say('Roll number '+roll+' already belongs to '+other.name);
-  done('s',{id,p:p.id,name,roll,marks:absent?0:marks,sec,exam,tot:total,date,absent},D.scores);$('absent').checked=false;$('marks').disabled=false;$('roll').value='';$('student').value=$('marks').value='';$('student').focus();
+  done('s',{id,p:p.id,name,roll,marks:absent?0:marks,sec,exam,tot:total,date,absent},D.scores);$('absent').checked=false;$('marks').disabled=false;$('roll').value='';$('student').value=$('marks').value='';$('roll').focus();
 };
 document.addEventListener('click',e=>{
   const d=e.target.dataset;
@@ -2675,7 +2676,7 @@ function save_file(content,type,name){
 }
 function word(){
   const body=allowedReports().map(([k,t])=>`<h2>${t}</h2>${report(k).replace(/<td>(?=<b class="bad")/g,'<td style="background:#ffd6d6">')}<br>`).join('');
-  return `<html><head><meta charset="utf-8"><style>body{font-family:Calibri}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:4pt;text-align:center}th{background:#2b2768;color:#fff}.sum td{background:#fff0c2}.bad{color:#c4001a}</style></head><body><h1 style="text-align:center">${esc(D.school||'School')}</h1>${body}<p><b>Made By: Waseem Nawaz (Computer Programmer)</b></p></body></html>`;
+  return `<html><head><meta charset="utf-8"><style>body{font-family:Calibri}table{border-collapse:collapse;width:100%}th,td{border:1px solid #333;padding:4pt;text-align:center}th{background:#2b2768;color:#fff}.sum td{background:#fff0c2}.bad{color:#c4001a}</style></head><body><h1 style="text-align:center">${esc(D.school||'School')}</h1>${body}<p><b>Developed by Waseem Nawaz, Computer Programmer Officer.</b></p></body></html>`;
 }
 /* complete result: one tab per class with the college header */
 let college='';
@@ -2692,7 +2693,7 @@ function resultSheets(cell){
     const rows=trs.map((row,i)=>'<Row ss:Height="20">'+[...row.children].map(x=>cell(x.textContent,x.tagName==='TH'?'h':x.querySelector('.bad')?'bad':i%2?'c':'alt')).join('')+'</Row>');
     const cols=[...trs[0].children].map(x=>`<Column ss:Width="${x.textContent==='Student Name'?140:x.textContent==='Sr#'?35:90}"/>`).join('');
     const name=('Result '+c).replace(/[\[\]:*?\/\\]/g,'-').slice(0,31);
-    return `<Worksheet ss:Name="${esc(name)}"><Table>${cols}${wide('RESULT SHEET','sub',26)}${wide(college||'Paragon Academy of Sciences','title',38)}${pair('Class: '+c,'Class Teacher Name: '+teacher)}${pair('Session: '+(fsec==='all'?'All sessions':fsec),'Exam: '+(fexam==='*'?'Consolidated':fexam))}<Row/>${rows.join('')}<Row/>${wide('Made By: Waseem Nawaz (Computer Programmer)','foot',20)}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Landscape" xmlns:x="urn:schemas-microsoft-com:office:excel"/></PageSetup><FitToPage/></WorksheetOptions></Worksheet>`;
+    return `<Worksheet ss:Name="${esc(name)}"><Table>${cols}${wide('RESULT SHEET','sub',26)}${wide(college||'Paragon Academy of Sciences','title',38)}${pair('Class: '+c,'Class Teacher Name: '+teacher)}${pair('Session: '+(fsec==='all'?'All sessions':fsec),'Exam: '+(fexam==='*'?'Consolidated':fexam))}<Row/>${rows.join('')}<Row/>${wide('Developed by Waseem Nawaz, Computer Programmer Officer.','foot',20)}</Table><WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><PageSetup><Layout x:Orientation="Landscape" xmlns:x="urn:schemas-microsoft-com:office:excel"/></PageSetup><FitToPage/></WorksheetOptions></Worksheet>`;
   }).join('');
 }
 const fancy=(id,fill,color,size,italic=0)=>`<Style ss:ID="${id}"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders>${['Top','Bottom','Left','Right'].map(p=>`<Border ss:Position="${p}" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#D4AF37"/>`).join('')}</Borders><Font ss:FontName="Calibri" ss:Color="${color}" ss:Size="${size}" ss:Bold="1" ss:Italic="${italic}"/><Interior ss:Color="${fill}" ss:Pattern="Solid"/></Style>`;
@@ -2708,7 +2709,7 @@ function excel(){
       if(el.tagName==='H3'||el.tagName==='P'){rows.push('<Row/>',`<Row>${cell(el.textContent,'t')}</Row>`);return}
       rows.push('<Row>'+[...el.children].map(c=>cell(c.textContent,c.tagName==='TH'?'h':c.querySelector('.bad')?'bad':el.classList.contains('sum')?'sum':'c')).join('')+'</Row>');
     });
-    rows.push('<Row/>',`<Row>${cell('Made By: Waseem Nawaz (Computer Programmer)','t')}</Row>`);
+    rows.push('<Row/>',`<Row>${cell('Developed by Waseem Nawaz, Computer Programmer Officer.','t')}</Row>`);
     return `<Worksheet ss:Name="${title}"><Table ss:DefaultColumnWidth="90">${rows.join('')}</Table></Worksheet>`;
   }).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles>${style('c')}${style('h','#2B2768','#FFFFFF',1)}${style('sum','#FFF0C2','#000000',1)}${style('bad','#FF9999','#9C0006',1)}<Style ss:ID="t"><Font ss:Bold="1" ss:Size="13"/></Style>${fancy('title','#0B5D2A','#FFD966',22)}${fancy('sub','#000000','#FFD966',14)}${fancy('info','#FFF2CC','#1F1B4D',12)}${fancy('foot','#0B5D2A','#FFFFFF',10,1)}${style('alt','#EAF4EA')}</Styles>${sheets}</Workbook>`;
@@ -2764,7 +2765,7 @@ document.querySelector('header').insertAdjacentHTML('beforeend','<div id="who"><
 document.querySelector('main').insertAdjacentHTML('beforeend',`<section id="usersec"><h2>5. Logins (who can see what)</h2><form id="uf">
 <label>Name<input id="un" required></label><label>PIN<input id="up" minlength="4" required></label>
 <label>Role<select id="ur"><option value="teacher">Subject teacher</option><option value="incharge">Class incharge</option><option value="principal">Principal</option></select></label>
-<label id="usl"><span id="usq"></span><select id="us"></select></label>
+<label id="usl"><span id="usq"></span><datalist id="secl"><option value="Junior (PG-3)"><option value="Middle (4-7)"><option value="Senior (8-12)"></datalist><input id="us" list="ncl" placeholder="Type the class, e.g. 9 or 9-A"></label>
 <div id="usubs" style="grid-column:1/-1"><b>Which subjects does this teacher teach? (select one or more)</b><div id="ulist" class="pick"></div>
 <b>Add a new subject</b><div class="pick"><input id="nc" list="ncl" placeholder="Class, e.g. 5 or 9-A" aria-label="Class"><datalist id="ncl"></datalist><input id="ns" placeholder="Subject name" aria-label="Subject name"><input id="nt" type="hidden" value="100"><button type="button" class="ed" id="nadd">+ Add subject</button></div></div><button id="ub">Add login</button></form><div class="scroll" id="users"></div></section>`);
 let editU=null;
@@ -2780,25 +2781,20 @@ function scopeList(){
   const r=$('ur').value;$('usl').hidden=r==='teacher'||r==='principal';$('usubs').hidden=r==='principal';
   $('usubs').querySelector('b').textContent=r!=='teacher'?'Their own subjects, in any class (optional)':'Which subjects does this teacher teach? (select one or more)';
   $('usq').textContent=r==='head'?'Which section?':'Which class?';
-  $('us').innerHTML=(r==='head'?Object.keys(LEVELS):uniq([...ORDER,...D.papers.map(p=>p.cls)])).map(x=>`<option>${esc(x)}</option>`).join('');
+  $('us').value='';
   pending=[];$('ulist').innerHTML='';lockClass();
 }
 /* the chosen class is preselected; other classes can be picked too */
-function lockClass(){if($('ur').value==='incharge')$('nc').value=$('us').value}
-$('us').onchange=()=>{
-  if($('ur').value!=='incharge')return;
-  const on=ticked();   /* keep the subjects already added */
-  lockClass();drawSubjects(on);
-};
+function lockClass(){}   /* an empty class box means the incharge's own class */
 $('ncl').innerHTML=ORDER.map(c=>`<option value="${c}">`).join('');
 /* "class 5th" is the same class as "5"; an existing spelling wins */
 function typedClass(v){
   v=v.trim().replace(/^class\s*/i,'').replace(/^(\d+)(st|nd|rd|th)\b/i,'$1');
   return [...ORDER,...D.papers.concat(pending).map(p=>p.cls)].find(c=>same(c,v))||v;
 }
-function addClassOption(c){if(![...$('us').options].some(o=>o.value===c))$('us').add(new Option(c,c))}
+function addClassOption(c){if($('ur').value==='incharge'&&!$('us').value)$('us').value=c}
 $('nadd').onclick=()=>{
-  const p={id:uid(),cls:typedClass($('nc').value),subject:$('ns').value.trim(),total:+$('nt').value};
+  const p={id:uid(),cls:typedClass($('nc').value||($('ur').value==='incharge'?$('us').value:'')),subject:$('ns').value.trim(),total:+$('nt').value};
   if(!p.cls||!p.subject||p.total<1)return say('Enter the class and subject name');
   const had=D.papers.concat(pending).find(x=>x.cls===p.cls&&same(x.subject,p.subject));
   if(had){drawSubjects([...new Set(ticked().concat(had.id))]);$('ns').value='';return}
@@ -2951,7 +2947,7 @@ $('out').onclick=()=>location.reload();
 $('uf').onsubmit=e=>{
   e.preventDefault();
   const u={id:editU||uid(),name:$('un').value.trim(),pin:$('up').value,role:$('ur').value};
-  if(u.role==='incharge'||u.role==='head')u.scope=$('us').value;
+  if(u.role==='incharge'||u.role==='head'){u.scope=u.role==='head'?$('us').value:typedClass($('us').value);if(!u.scope)return say('Type the class')}
   if(!u.name)return say('Enter a name');
   const on=ticked();
   if(u.role==='teacher'&&!on.length)return say('Select or add at least one subject');
@@ -3081,6 +3077,13 @@ $('stf').onsubmit=async e=>{
     /* a subject the class was examined in but with no marks for this student stays empty */
     const seen=D.scores.filter(x=>x.exam===exam&&x.sec===sess&&paper(x.p)&&paper(x.p).cls===cls&&(!sub||paper(x.p).subject===sub));
     const blanks=uniq(seen.map(x=>x.p)).filter(id=>!l.some(x=>x.p===id)).map(id=>({p:id,blank:true}));
+    let position='';
+    if(!sub){
+      const who=new Map();
+      D.scores.filter(x=>x.exam===exam&&x.sec===sess&&paper(x.p)&&paper(x.p).cls===cls).forEach(x=>{const k=x.name.toLowerCase(),t=who.get(k)||[0,0];t[0]+=x.marks;t[1]+=tot(x);who.set(k,t)});
+      const pcs=[...who.values()].map(t=>pct(t[0],t[1]).toFixed(4)),mineT=who.get(l[0].name.toLowerCase());
+      position=ordinal([...new Set(pcs)].sort((a,b)=>b-a).indexOf(pct(mineT[0],mineT[1]).toFixed(4))+1);
+    }
     const all=l.reduce((a,x)=>a+tot(x),0),have=l.reduce((a,x)=>a+x.marks,0),pc=pct(have,all),fail=l.some(x=>x.absent||isFail(gradeOf(x)));
     const rows=[...l,...blanks].map(x=>{
       const p=paper(x.p),name=`<td class="sj"><b>${esc(p.subject)}</b><small>${esc(p.teacher)}</small></td>`;
@@ -3091,8 +3094,8 @@ $('stf').onsubmit=async e=>{
     return `<div class="rc"><header><div class="seal">★</div><h1>Paragon Academy of Sciences</h1><p>RESULT CARD</p></header>
       <div class="who"><div class="wide"><span>Student Name</span><b>${esc(l[0].name)}</b></div><div><span>Roll No</span><b>${esc((l.find(x=>x.roll)||{}).roll||'-')}</b></div><div><span>Class</span><b>${esc(cls)}</b></div><div><span>Session</span><b>${esc(sess)}</b></div><div class="wide"><span>Exam</span><b>${esc(exam)}</b></div></div>
       <table><thead><tr><th>Subject</th><th>Date</th><th>Total</th><th>Obtain</th><th>%</th><th>Grade</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="sum"><div><span>Total marks</span><b>${all}</b></div><div><span>Obtain marks</span><b>${have}</b></div><div><span>Percentage</span><b>${pc.toFixed(1)}%</b></div><div><span>Grade</span><b>${esc(grade(pc).g)}</b></div></div>
-      <div class="stamp ${fail?'no':'yes'}">${fail?'FAIL':'PASS'}</div><footer>Made By: Waseem Nawaz (Computer Programmer)</footer></div>`;
+      <div class="sum"><div><span>Total marks</span><b>${all}</b></div><div><span>Obtain marks</span><b>${have}</b></div><div><span>Percentage</span><b>${pc.toFixed(1)}%</b></div><div><span>Grade</span><b>${esc(grade(pc).g)}</b></div>${position?`<div><span>Position</span><b>${position}</b></div>`:''}</div>
+      <div class="stamp ${fail?'no':'yes'}">${fail?'FAIL':'PASS'}</div><footer>Developed by Waseem Nawaz, Computer Programmer Officer.</footer></div>`;
   });
   at=0;$('card').hidden=false;showCard();
 };
