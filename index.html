@@ -135,6 +135,7 @@ html:has(#login:not([hidden])),html:has(#share:not([hidden])){overflow:hidden}
 footer{text-align:center;font-weight:bold;padding:14px;border-top:3px solid var(--gold)}
 #msg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:8px;display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body:not(.adm) main #scores .dl,body:not(.adm) main #roster .dl{display:inline-block}
 </style>
 </head>
 <body>
@@ -159,7 +160,8 @@ footer{text-align:center;font-weight:bold;padding:14px;border-top:3px solid var(
   <label>Date<input id="mdate" type="date" required></label>
   <label>Total marks<input id="mtot" type="number" min="1" required></label>
   <label>Roll number<input id="roll" autocomplete="off"></label>
-  <label>Student name (optional)<input id="student" list="names"></label>
+  <label>Select student (roll number)<select id="rpick"></select></label>
+  <label>Student name<input id="student" list="names"></label>
   <label>Marks obtained<input id="marks" type="number" min="0" step="any" required></label>
   <label><input id="absent" type="checkbox" style="width:auto"> Absent</label>
   <button id="sb">Add marks</button>
@@ -2492,6 +2494,18 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
 const uniq=a=>a.filter((v,i)=>a.findIndex(x=>same(x,v))===i);
 const paper=id=>D.papers.find(p=>p.id===id);
+/* roll number list of one class and session */
+const inList=(cls,sec)=>(D.students||[]).filter(x=>x.cls===cls&&x.sec===sec);
+const classScores=(cls,sec)=>D.scores.filter(x=>x.sec===sec&&(D.papers.find(p=>p.id===x.p)||{}).cls===cls);
+function rollOf(cls,sec,name){
+  const a=inList(cls,sec).find(x=>same(x.name,name));if(a)return a.roll;
+  const b=classScores(cls,sec).find(x=>x.roll&&same(x.name,name));return b?b.roll:'';
+}
+function nameOf(cls,sec,roll){
+  const a=inList(cls,sec).find(x=>same(x.roll,roll));if(a)return a.name;
+  const b=classScores(cls,sec).find(x=>x.roll&&same(x.roll,roll));return b?b.name:'';
+}
+
 let save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){say('The data could not be saved')}};
 function say(m){$('msg').textContent=m;$('msg').style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>$('msg').style.display='none',2600)}
 function grade(pc){const s=[...D.grades].sort((a,b)=>b.min-a.min);return s.find(x=>pc>=x.min)||s[s.length-1]||{g:'-',gp:0}}
@@ -2637,6 +2651,7 @@ $('sf').onsubmit=e=>{
   if(D.scores.some(s=>s.id!==id&&here(s)&&same(s.name,name)))return say('Marks for this student already exist');
   const other=roll&&D.scores.find(x=>x.id!==id&&x.sec===sec&&x.roll&&same(x.roll,roll)&&paper(x.p)&&paper(x.p).cls===p.cls&&!same(x.name,name));
   if(other)return say('Roll number '+roll+' already belongs to '+other.name);
+  if(roll&&!inList(p.cls,sec).some(x=>same(x.roll,roll)))D.students.push({id:uid(),cls:p.cls,sec,roll,name});
   done('s',{id,p:p.id,name,roll,marks:absent?0:marks,sec,exam,tot:total,date,absent},D.scores);$('absent').checked=false;$('marks').disabled=false;$('roll').value='';$('student').value=$('marks').value='';$('roll').focus();
 };
 document.addEventListener('click',e=>{
@@ -2647,7 +2662,7 @@ document.addEventListener('click',e=>{
     const name=(prompt('Student name',d.ren)||'').trim();
     if(name&&name!==d.ren){
       if(!same(name,d.ren)&&inClass(name).length)return say('This student name already exists in the class');
-      inClass(d.ren).forEach(x=>x.name=name);save();render();say('Saved');
+      (D.students||[]).forEach(x=>{if(x.cls===d.c&&same(x.name,d.ren))x.name=name});inClass(d.ren).forEach(x=>x.name=name);save();render();say('Saved');
     }
   }
   if(d.sdel!==undefined&&confirm('Delete all marks of '+d.sdel+' in class '+d.c+'?')){const gone=inClass(d.sdel);D.scores=D.scores.filter(x=>!gone.includes(x));save();render()}
@@ -2742,7 +2757,7 @@ function sure(b){
 }
 $('wipe').onclick=()=>{
   if(!ME||ME.role!=='admin'||!sure($('wipe')))return;
-  D={school:'',papers:[],scores:[],users:D.users.filter(u=>u.role==='admin'),
+  D={school:'',papers:[],scores:[],students:[],users:D.users.filter(u=>u.role==='admin'),
     grades:[['A+',80,4],['A',70,3.5],['B',60,3],['C',50,2],['D',40,1],['F',0,0]].map(([g,min,gp],i)=>({id:'g'+i,g,min,gp}))};
   edit={p:null,s:null};['pf','sf','uf'].forEach(f=>$(f).reset());fillClass();scopeList();save();render();say('All data deleted');
 };
@@ -2751,7 +2766,7 @@ $('go').onclick=()=>$('share').hidden=true;
 <script>
 /* ===== LOGIN AND ACCESS CONTROL ===== */
 D.users=D.users||[];
-const mayPaper=p=>!ME||ME.role==='admin'||(ME.role==='teacher'&&same(p.teacher,ME.name))||(ME.role==='incharge'&&p.cls===ME.scope)||(ME.role==='head'&&sectionOf(p.cls)===ME.scope)
+const mayPaper=p=>!ME||ME.role==='admin'||(ME.role==='teacher'&&same(p.teacher,ME.name))||(ME.role==='incharge'&&(same(typedClass(p.cls),typedClass(ME.scope||''))||same(p.teacher,ME.name)))||(ME.role==='head'&&sectionOf(p.cls)===ME.scope)
   ||(ME.role==='principal'&&(!pick||(pick.type==='class'?p.cls===pick.value:sectionOf(p.cls)===pick.value)));
 /* run a function with only the data this user is allowed to see */
 function scoped(fn){
@@ -2860,7 +2875,9 @@ render=function(){
   }
   if(ME.role==='admin'){drawUsers();drawAll();return}
   drawFilters();
-  if(!chosen()){$('report').innerHTML='<p>Please select the exam and session first.</p>';return}
+  if(!chosen()){
+    const none=ME.role==='incharge'&&!scoped(()=>D.scores.length);
+    $('report').innerHTML=none?'<p>No marks are saved yet for class '+esc(ME.scope||'-')+'. The exam and session lists will appear after marks are added.</p>':'<p>Please select the exam and session first.</p>';return}
   filtered(()=>{
     if(ME.role==='principal'){if(pick)$('report').innerHTML=scoped(()=>report('result'))}
     else if(ME.role==='incharge')$('report').innerHTML=scoped(()=>report('result'));
@@ -2972,7 +2989,7 @@ const baseWord=word,baseExcel=excel;
 const titled=(fn,tag)=>()=>{if(!chosen())return say('Select the exam and session first');const full=D.school;college=full;D.school=[full||'School',fexam==='*'?'Consolidated result':fexam,fsec!=='all'&&'Session '+fsec].filter(Boolean).join(' - ');try{return filtered(()=>scoped(fn))}finally{D.school=full}};
 word=titled(baseWord);excel=titled(baseExcel);
 /* ===== SAME DATA ON EVERY DEVICE (Firebase Realtime Database) ===== */
-const CK=KEY+'-cloud',COLS=['users','papers','scores','grades'];
+const CK=KEY+'-cloud',COLS=['users','papers','scores','grades','students'];
 let cloud=null,base={},busy=false,joined=false;
 /* the school's database: every device that opens this app uses it */
 const SCHOOL_DB={url:'https://paragona-6b742-default-rtdb.firebaseio.com',
@@ -3120,6 +3137,91 @@ addEventListener('resize',fitCard);
 $('absent').onchange=()=>{$('marks').disabled=$('absent').checked;if($('absent').checked)$('marks').value=''};
 $('marks').required=false;
 $('mdate').value=new Date().toLocaleDateString('en-CA');
+/* ===== ROLL NUMBER LIST ===== */
+D.students=D.students||[];
+$('sf').insertAdjacentHTML('afterend','<div class="scroll" id="roster"></div>');
+const byNum=(a,b)=>a.roll.localeCompare(b.roll,undefined,{numeric:true});
+/* students added by the incharge + roll numbers already saved with marks of that class */
+function classList(cls,sec){
+  const m=new Map();
+  classScores(cls,sec).forEach(x=>{if(x.roll)m.set(x.roll.toLowerCase(),{roll:x.roll,name:x.name})});
+  inList(cls,sec).forEach(x=>m.set(x.roll.toLowerCase(),{roll:x.roll,name:x.name}));
+  return [...m.values()].sort(byNum);
+}
+/* true when the logged-in incharge is working with their own class */
+const ownClass=p=>!!ME&&ME.role==='incharge'&&(!p||p.cls===ME.scope);
+function fillPick(){
+  const p=paper($('paper').value),sec=$('csec').value.trim(),exam=$('exam').value.trim(),keep=$('rpick').value,own=ownClass(p);
+  const list=p?classList(p.cls,sec):[];
+  $('rpick').innerHTML=`<option value="">${!p?'Select class and subject first':list.length?'Select roll number':'No roll numbers yet'}</option>`+list.map(x=>`<option value="${esc(x.roll)}">${esc(x.roll)} - ${esc(x.name)}${D.scores.some(s=>s.p===p.id&&s.sec===sec&&same(s.exam,exam)&&same(s.name,x.name))?' (marks added)':''}</option>`).join('');
+  $('rpick').value=list.some(x=>x.roll===keep)?keep:'';
+  $('rpick').parentElement.hidden=own;
+  $('student').readOnly=!own;$('student').placeholder=own?'Type student name':'Comes from roll number';
+  /* the incharge can add a student without any exam or marks */
+  ['exam','mtot','mdate'].forEach(i=>$(i).required=!own);
+  $('sb').textContent=edit.s?'Save changes':own?'Add student and marks':'Add marks';
+  const waiting=own?inList(ME.scope,sec).filter(x=>!classScores(ME.scope,sec).some(s=>same(s.name,x.name))).sort(byNum):[];
+  $('roster').innerHTML=waiting.length?'<h3>Students added (no marks yet)</h3>'+table(['Roll No','Student Name','Action'],waiting.map(x=>tr([esc(x.roll),esc(x.name),`<button type="button" class="sm ed" data-rw="${x.id}">Edit</button><button type="button" class="sm dl" data-rd="${x.id}">Delete</button>`]))):'';
+}
+$('rpick').onchange=()=>{const p=paper($('paper').value),r=$('rpick').value;if(!p||!r)return;$('roll').value=r;$('student').value=nameOf(p.cls,$('csec').value.trim(),r);if(!byKey)$('marks').focus()};
+$('roll').oninput=()=>{
+  const p=paper($('paper').value);if(!p)return;
+  const found=nameOf(p.cls,$('csec').value.trim(),$('roll').value.trim());
+  if(!ownClass(p))$('student').value=found;else if(found&&!edit.s)$('student').value=found;
+};
+['paper','csec','exam'].forEach(i=>$(i).addEventListener('change',()=>{fillPick();if(!ownClass(paper($('paper').value)))$('roll').oninput()}));
+$('roster').onclick=e=>{
+  const id=e.target.dataset.rd,w=D.students.find(x=>x.id===e.target.dataset.rw);
+  if(w){editW=w.id;$('roll').value=w.roll;$('student').value=w.name;$('marks').focus();say('Correct the details, enter marks and press Add');return}
+  if(id&&sure(e.target)){D.students=D.students.filter(x=>x.id!==id);save();render()}
+};
+const saveMarks=$('sf').onsubmit;
+$('sf').onsubmit=e=>{
+  e.preventDefault();
+  const p=paper($('paper').value);if(!p)return say('Select a subject');
+  const sec=spelled('sec',$('csec').value.trim()),roll=$('roll').value.trim(),name=$('student').value.trim().replace(/\s+/g,' ');
+  if(!roll)return say('Enter the roll number');
+  if(!ownClass(p)){
+    const owner=nameOf(p.cls,sec,roll);
+    if(!owner)return say('Roll number '+roll+' is not in class '+p.cls+'. Ask the class incharge to add it');
+    $('student').value=owner;return saveMarks(e);
+  }
+  if(!name||!sec)return say('Enter the session, roll number and student name');
+  const list=classList(p.cls,sec),old=edit.s&&D.scores.find(x=>x.id===edit.s),empty=$('marks').value===''&&!$('absent').checked;
+  if(empty)return say('Enter the marks or tick Absent');
+  const w=!old&&D.students.find(x=>x.id===editW&&x.cls===p.cls&&x.sec===sec);
+  if(w){
+    const m=+$('marks').value,t=+$('mtot').value;
+    if(!t||(!$('absent').checked&&(m<0||m>t)))return say('Check the marks and total marks');
+    if(list.some(x=>!same(x.name,w.name)&&(same(x.roll,roll)||same(x.name,name))))return say('This roll number or name belongs to another student');
+    w.roll=roll;w.name=name;editW=null;
+  }
+  if(old){
+    if(list.some(x=>!same(x.name,old.name)&&(same(x.roll,roll)||same(x.name,name))))return say('This roll number or name belongs to another student');
+    const m=+$('marks').value,t=+$('mtot').value;
+    if(!t||(!$('absent').checked&&($('marks').value===''||m<0||m>t)))return say('Check the marks and total marks');
+    /* the incharge's correction applies to this student everywhere in the class */
+    inList(p.cls,sec).filter(x=>same(x.name,old.name)).forEach(x=>{x.name=name;x.roll=roll});
+    classScores(p.cls,sec).filter(x=>same(x.name,old.name)).forEach(x=>{x.name=name;x.roll=roll});
+    return saveMarks(e);
+  }
+  const owner=nameOf(p.cls,sec,roll),mine=rollOf(p.cls,sec,name);
+  if(owner&&!same(owner,name))return say('Roll number '+roll+' belongs to '+owner);
+  if(mine&&!same(mine,roll))return say(name+' already has roll number '+mine);
+  return saveMarks(e);
+};
+let editW=null;   /* a listed student being edited */
+/* after a delete the form is cleared: put today's date back */
+$('sf').addEventListener('reset',()=>{editW=null;setTimeout(()=>{$('mdate').value=new Date().toLocaleDateString('en-CA');fillPick()})});
+/* after saving, the cursor goes back to Roll number for the next student */
+const addResult=$('sf').onsubmit;
+$('sf').onsubmit=e=>{addResult(e);if(!$('roll').value)$(ownClass(paper($('paper').value))?'roll':'rpick').focus()};
+let byKey=false;
+$('rpick').addEventListener('pointerdown',()=>byKey=false);
+$('rpick').addEventListener('keydown',e=>{byKey=true;if(e.key==='Enter'&&$('rpick').value){e.preventDefault();$('marks').focus()}});
+const plainRender=render;
+render=function(){plainRender();fillPick()};
+
 async function start(){
   let saved=null;try{saved=JSON.parse(localStorage.getItem(CK))}catch(e){}
   const url=SCHOOL_DB.url.trim().replace(/\/+$/,'');
@@ -3142,5 +3244,52 @@ async function start(){
 }
 start();
 </script>
+<style>
+:where(button){position:relative;overflow:hidden;isolation:isolate}
+button{box-shadow:inset 0 1px 0 #fff6,0 3px 0 #0005,0 6px 14px -4px #0006;transition:transform .15s,box-shadow .15s,translate .35s cubic-bezier(.34,1.56,.64,1)}
+button:active{transform:translateY(3px) scale(.98);box-shadow:inset 0 1px 0 #fff4,0 0 0 #0005,0 2px 5px -2px #0006}
+#go::after,#view::after,#sb::after,#lgb::after,#ub::after,#pb::after,#stf button::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:35%;background:linear-gradient(90deg,#fff0,#fff9,#fff0);transform:skewX(-24deg);pointer-events:none}
+button:hover::after{left:130%;transition:left .7s}
+@property --beam{syntax:"<angle>";inherits:false;initial-value:0deg}
+#go::before,#view::before,#showqr::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:conic-gradient(from var(--beam),#fff0 65%,#ffc93c,#fff,#fff0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:beam 2.6s linear infinite;pointer-events:none}
+@keyframes beam{to{--beam:360deg}}
+.arr{display:inline-block;margin-left:8px;transition:transform .25s}button:hover .arr{transform:translateX(5px)}
+#out,#showqr,#card nav button{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 #fff6,0 3px 0 #0004,0 6px 22px -2px #ffb30088}
+#out{background:#ffffff26;border:1px solid #ffffff4d}
+.ed:not(#showqr):hover{box-shadow:inset 0 1px 0 #fff6,0 3px 0 #0005,0 6px 18px -2px #ffb30099}
+.seg{position:relative;isolation:isolate}
+.seg button.on{background:transparent;box-shadow:none}
+.pill{position:absolute;left:0;top:0;border-radius:7px;background:var(--deep);box-shadow:inset 0 1px 0 #fff5,0 3px 0 #0005;z-index:-1;pointer-events:none;transition:transform .3s,width .3s,height .3s}
+@media(prefers-reduced-motion:reduce){button,button::before,button::after,.pill,.arr{animation:none!important;transition:none!important}}
+</style>
+<script>
+(()=>{
+  document.querySelectorAll('#go,#view').forEach(b=>{if(!/[→➜]/.test(b.textContent))b.insertAdjacentHTML('beforeend','<span class="arr">→</span>')});
+  /* sliding pill behind the selected tab */
+  const bar=(document.querySelector('.bar button[data-v]')||{}).parentElement;
+  if(bar){
+    bar.classList.add('seg');bar.insertAdjacentHTML('beforeend','<span class="pill"></span>');
+    const pill=bar.lastElementChild,move=()=>{const b=bar.querySelector('button.on');pill.hidden=!b;if(b){pill.style.width=b.offsetWidth+'px';pill.style.height=b.offsetHeight+'px';pill.style.transform=`translate(${b.offsetLeft}px,${b.offsetTop}px)`}};
+    new MutationObserver(move).observe(bar,{subtree:true,attributes:true,attributeFilter:['class','hidden']});
+    new ResizeObserver(move).observe(bar);move();
+  }
+  /* main buttons follow the mouse a little */
+  if(matchMedia('(pointer:fine) and (prefers-reduced-motion:no-preference)').matches){
+    const main='#go,#view,#sb,#lgb,#ub,#pb,#stf button';
+    document.addEventListener('pointermove',e=>{const b=e.target.closest&&e.target.closest(main);if(!b)return;const r=b.getBoundingClientRect(),f=v=>Math.max(-10,Math.min(10,v*.2))+'px';b.style.translate=f(e.clientX-r.left-r.width/2)+' '+f(e.clientY-r.top-r.height/2)});
+    document.addEventListener('pointerout',e=>{const b=e.target.closest&&e.target.closest(main);if(b&&!b.contains(e.relatedTarget))b.style.translate=''});
+  }
+})();
+</script>
+<style>
+/* rotating border beam on every control */
+@property --beam{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes beam{to{--beam:360deg}}
+button::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;background:conic-gradient(from var(--beam),#fff0 55%,#ffc93c 72%,#fff 82%,#d6457a 92%,#fff0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:beam 2.6s linear infinite;pointer-events:none}
+input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range]),select,textarea{border:2px solid transparent!important;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(from var(--beam),#b9b6d3 55%,#ffc93c 72%,#d6457a 86%,#0f8f85 94%,#b9b6d3) border-box!important;color:#1d1b3a;animation:beam 2.6s linear infinite}
+/* school name box stays see-through on the dark header */
+header input:not([type=file]){background:linear-gradient(#2c2769,#2c2769) padding-box,conic-gradient(from var(--beam),#fff3 55%,#ffc93c 72%,#fff 84%,#fff3) border-box!important;color:#ffe08a}
+@media(prefers-reduced-motion:reduce){input,select,textarea,button::before{animation:none!important}}
+</style>
 </body>
 </html>
